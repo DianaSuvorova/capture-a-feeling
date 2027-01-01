@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Capture a feeling</title>
+<meta name="claude:search" content="Landing page for Capture a feeling, a series of small interactive web art pieces. A very plain page in monospace type: the series title and a list of pieces to open. The first is skiing. Pointing at a piece fills the page with its color.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="fonts.css">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;color-scheme:light;background:#f0efeb;color:#22304d;font:400 17px/1.5 var(--mono);transition:background .6s,color .6s}
+main{min-height:100%;padding:clamp(24px,6vw,72px);display:flex;flex-direction:column;justify-content:space-between;gap:64px}
+h1{margin:0;font:inherit}
+ul{margin:0;padding:0;list-style:none}
+a{display:inline-block;padding:10px 0;color:inherit;font-size:clamp(40px,9vw,96px);line-height:1.1;letter-spacing:-.04em;text-decoration:none}
+a:focus-visible{outline:2px solid;outline-offset:8px}
+body:has(a:hover),body:has(a:focus-visible){background:var(--feel);color:#fff}
+/* one color per feeling */
+body:has([href^=skiing]:hover),body:has([href^=skiing]:focus-visible){--feel:#4269a6}
+@media(prefers-reduced-motion:reduce){body{transition:none}}
+</style></head><body>
+<main>
+<h1>Capture a feeling</h1>
+<ul>
+  <li><a href="skiing/index.html">skiing</a></li>
+  <!-- next feeling: copy the line above, add a folder, and give it a color in the styles -->
+</ul>
+</main>
+</body></html>

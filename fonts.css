@@ -1,0 +1,5 @@
+/* Berkeley Mono: put your licensed file at fonts/BerkeleyMono-Regular.woff2.
+   Until then, IBM Plex Mono stands in. */
+@font-face{font-family:"Berkeley Mono Web";src:local("Berkeley Mono"),local("BerkeleyMono-Regular"),url(fonts/BerkeleyMono-Regular.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Plex Mono Web";src:url(fonts/plex-mono.woff2) format("woff2");font-display:swap}
+:root{--mono:"Berkeley Mono Web","Plex Mono Web",ui-monospace,Menlo,monospace}

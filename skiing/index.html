@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Ski down, lift up</title>
+<meta name="claude:search" content="An interactive web art piece about skiing. Scrolling down skis a run in a mountain photo while the picture turns into knitted wool behind the skier; scrolling up rides the chairlift and unravels it. Cloud letters drift apart in the sky, and sun rays come through tall trees seen from the ground. Uses field recordings of skiing. Also: scroll story, sound art, ski sweater.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../fonts.css">
+<style>
+@font-face{font-family:Bagel;src:url(bagel.woff2) format("woff2")}
+*{box-sizing:border-box}
+html{background:#4a6fa8}
+body{margin:0;color-scheme:light;color:#22304d;font:400 16px/1.3 var(--mono);background:#4a6fa8 url(run.jpg) center/cover fixed}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#fx{pointer-events:none}
+main{height:900vh;position:relative}
+main h1{position:fixed;inset:12% 5% auto;margin:0;text-align:center;color:#fff;font:400 clamp(40px,9vw,120px)/1 Bagel,system-ui,sans-serif}
+.gl main h1{clip-path:inset(50%);width:1px;height:1px;overflow:hidden;inset:0 auto auto 0}
+nav{position:fixed;left:0;right:0;bottom:max(20px,env(safe-area-inset-bottom,0px));display:flex;justify-content:center;gap:10px;padding:0 12px;z-index:2}
+#back{position:fixed;z-index:2;top:max(8px,env(safe-area-inset-top,0px));left:16px;padding:12px 0;color:#fff;text-decoration:none;text-shadow:0 0 12px rgba(20,40,80,.75),0 1px 2px rgba(20,40,80,.6)}
+#back:hover{text-decoration:underline;text-underline-offset:4px}#back:focus-visible{outline:2px solid #fff;outline-offset:4px}
+button{font:inherit;min-height:48px;padding:0 16px;white-space:nowrap;border:0;border-radius:24px;cursor:pointer;background:#f0efeb;color:#22304d}
+#go{background:#c4192a;color:#fff;min-width:190px}
+#snd{min-width:128px}
+button:hover{filter:brightness(1.07)}
+button:focus-visible{outline:3px solid #22304d;outline-offset:3px;box-shadow:0 0 0 3px #fff}
+</style></head><body>
+<canvas id="gl" aria-hidden="true"></canvas><canvas id="fx" aria-hidden="true"></canvas>
+<main><h1>It's gonna be alright, you're gonna be okay.</h1></main>
+<a id="back" href="../index.html">Capture a feeling</a>
+<nav><button id="go">Ski down</button><button id="snd" aria-pressed="false">Sound is off</button></nav>
+
+<script id="fs" type="x-shader">#version 300 es
+precision highp float;
+uniform sampler2D photo,when,text1,text2,trees;
+uniform vec2 res,tsize1,tsize2,ptr;uniform vec4 cam;// cam: left, top, width, height in photo space
+uniform float knit,stitches,look,d1,d2,time,y1,y2,lift;
+out vec4 o;
+float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*ns(p);p=p*2.03+7.1;a*=.5;}return s;}
+
+// wool colours, taken from the sweaters
+const int NC=11;
+const vec3 wool[NC]=vec3[](vec3(.592,.682,.843),vec3(.435,.557,.776),vec3(.300,.420,.655),vec3(.890,.855,.816),vec3(.941,.937,.922),vec3(.863,.843,.831),vec3(.180,.361,.314),vec3(.120,.235,.225),vec3(.608,.729,.737),vec3(.886,.804,.753),vec3(.73,.79,.89));
+vec3 dye(vec3 c,float r,bool snow){c=pow(c,vec3(.82));c+=(r-.5)*.07;float b=9.;vec3 k=wool[0];for(int i=0;i<NC;i++){if(snow&&(i==6||i==7||i==8||i==9))continue;vec3 e=c-wool[i];float q=dot(e,e*vec3(.9,1.2,1.));if(q<b){b=q;k=wool[i];}}return k;}
+
+vec3 mountain(vec2 uv){
+  vec3 ph=texture(photo,uv).rgb;
+  ph=mix(vec3(dot(ph,vec3(.3,.6,.1))),ph,1.08)+(h(gl_FragCoord.xy+time)-.5)*.035;
+  if(knit<=0.)return ph;
+  vec2 g=uv*vec2(stitches,stitches*1.3324*1.15);
+  float cx=floor(g.x),lx=abs(fract(g.x)-.5)*2.;
+  float yy=g.y+lx*.62,cy=floor(yy),fy=fract(yy);
+  vec2 cen=vec2(cx+.5,cy+.25)/vec2(stitches,stitches*1.3324*1.15);
+  float r=h(vec2(cx,cy)),a=texture(when,cen).r*2.;
+  float on=clamp((knit-a-r*.1)*14.,0.,1.);
+  if(on<=0.)return ph;
+  vec3 w=dye(textureLod(photo,cen,log2(1294./stitches)-.6).rgb,r,cen.y>.672);
+  float leg=sin(3.1416*clamp(lx*.92+.06,0.,1.)),b=leg*sin(3.1416*clamp(fy,0.,1.));
+  float ply=sin((fy*2.+lx*1.2)*9.)*.035;
+  w*=.62+.5*pow(max(b,0.),.55)+ply+(r-.5)*.07;
+  // each stitch grows from its middle
+  float m=smoothstep(0.,.12,on*1.15-max(abs(lx-.5)*1.2,abs(fy-.5)*2.)*.95+.05);
+  return mix(ph,w,on>=1.?1.:m);
+}
+vec4 cloud(sampler2D t,vec2 p,vec2 size,float d,float seed){
+  vec2 q=p/size+.5;
+  if(d>=1.||q.x<-.6||q.x>1.6||q.y<-1.2||q.y>2.)return vec4(0);
+  float l=clamp(d*1.75-clamp(q.x,0.,1.)*.75,0.,1.);
+  vec2 np=p/size.x;
+  float n=fbm(np*7.+vec2(time*.035,seed)),n2=fbm(np*15.-vec2(time*.05,seed*2.));
+  vec2 w=(vec2(n,fbm(np*7.+31.+seed))-.47)*(l*.42+.012);
+  w.y*=size.x/size.y*.6;w.x-=l*l*.16;w.y+=l*l*.1;
+  vec2 z=q+w;float lod=.6+l*5.2,s=0.,up=0.;
+  float rr=l*.03;
+  for(int i=0;i<6;i++){float a=float(i)*2.4+n2*3.;vec2 j=vec2(cos(a),sin(a)*size.x/size.y)*rr*sqrt(float(i)/6.);
+    s+=textureLod(t,z+j,lod).r;up+=textureLod(t,z+j+vec2(-.003,-.022),lod+4.).r;}
+  s/=6.;up/=6.;
+  float e=mix(.34,.03,l),al=smoothstep(e,e+mix(.2,.55,l),s-(n2-.35)*mix(.16,.5,l));
+  al*=1.-smoothstep(.62,1.,l);
+  vec3 c=mix(vec3(.80,.87,.96),vec3(1),clamp(.35+up*.9+(n2-.4)*1.3,0.,1.));
+  return vec4(c,al);
+}
+float shade(sampler2D t,vec2 p,vec2 size,float d){vec2 q=p/size+.5-vec2(0,.035);if(d>=1.||q.x<0.||q.x>1.||q.y<0.||q.y>1.)return 0.;return textureLod(t,q,5.).r*.38*(1.-smoothstep(0.,.6,d));}
+vec4 tree(vec2 q,float lod){
+  float s=sin(time*.00+ptr.x*.02+sin(time*.35)*.006),c=cos(s);
+  vec2 a=mat2(c,-s,s,c)*q;
+  vec4 f=textureLod(trees,a*.98+.5,lod);
+  vec2 b=mat2(-.35,.94,-.94,-.35)*(a*1.22+ptr*.012);
+  vec4 k=textureLod(trees,b+.5,lod);
+  k.rgb=mix(k.rgb,vec3(.22,.36,.50)*k.a,.5);
+  return f+k*(1.-f.a);
+}
+vec3 ground(vec2 frag){
+  vec2 q=(frag-.5*res)/max(res.x,res.y)*mix(.72,.94,look);
+  vec2 sun=vec2(.03+ptr.x*.02,-.135+ptr.y*.02+(1.-look)*.12);
+  float r=length(q-sun);
+  vec3 sky=mix(vec3(.55,.70,.92),vec3(.19,.36,.66),smoothstep(0.,.55,r));
+  vec4 t=tree(q,0.);
+  float g=exp(-r*42.)*1.9+exp(-r*11.)*.3;
+  vec3 c=sky+vec3(1.,.95,.84)*g;
+  c=mix(c,t.rgb/max(t.a,.001)+vec3(.55,.5,.36)*exp(-r*7.)*.35,t.a);
+  float acc=0.;vec2 st=(sun-q)/30.;vec2 p=q+st*h(frag);
+  for(int i=0;i<30;i++){float rr=length(p-sun);acc+=(1.-tree(p,2.5).a)*exp(-rr*13.);p+=st;}
+  acc/=30.;
+  c+=vec3(1.,.92,.74)*pow(acc,1.2)*.8*exp(-r*2.2);
+  return c;
+}
+void main(){
+  vec2 f=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y);
+  vec3 c=vec3(0);
+  float k=smoothstep(.25,.75,look);
+  if(k<1.)c=mountain(cam.xy+f/res*cam.zw);
+  if(k>0.)c=mix(c,ground(f),k);
+  c=mix(c,vec3(.13,.25,.47),shade(text1,f-vec2(res.x*.5,y1),tsize1,d1)+shade(text2,f-vec2(res.x*.5,y2),tsize2,d2)*1.5);
+  vec4 a=cloud(text1,f-vec2(res.x*.5,y1),tsize1,d1,3.);c=mix(c,a.rgb,a.a);
+  a=cloud(text2,f-vec2(res.x*.5,y2),tsize2,d2,9.);c=mix(c,a.rgb,a.a);
+  o=vec4(c,1);
+}
+</script>
+
+<script>{
+const $=i=>document.getElementById(i),cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),mix=(a,b,t)=>a+(b-a)*t,ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)};
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const ASPECT=647/862,FAR=24,TURNS=5;
+// The run, in photo space. s is size on screen: 1 near you, 1/24 at the lip of the hill.
+const size=t=>FAR**-t;
+const ski=t=>{const s=size(t);return{s,x:mix(.43,.6,s)+.2*s*Math.sin(t*Math.PI*2*TURNS),y:.664+.37*s,lean:Math.cos(t*Math.PI*2*TURNS)}};
+const chair=t=>{const s=size(t);return{s,x:mix(.47,.74,s),y:.655-.6*s}};
+const TOWERS=[.27,.46,.65,.84];
+
+/* ---------- sprites, stitched ---------- */
+const YARN={b:'#4a1029',c:'#f0efeb',s:'#e2b9a0',r:'#c4192a',R:'#97101f',g:'#22304d',k:'#2b3654',p:'#8a8f9c',t:'#9bbabc',h:'#3a4560',n:'#a27552',v:'#1a2238'};
+const SKIER=['......bbb......','.....bbbbb.....','.....bbbbb.....','.....ccccc.....','......sss......','....rrrrrrr....','...rrrrrrrrr...','..rrrRrrrRrrr..','..rr.rrrrr.rr..','.rrr.rrrrr.rrr.','.gg..rrrrr..gg.','.p..RRRRRRR..p.','.p...kkkkk...p.','p....kk.kk....p','p....kk.kk....p','p...kkk.kkk...p','....kk...kk....','....vv...vv....','....bb...bb....','....bb...bb....','....bb...bb....','....bb...bb....'];
+const TOP=['........h........','........h........','........h........','........h........','..hhhhhhhhhhhhh..'];
+const RIDER=[...TOP,'..h....bbb....h..','..h...bbbbb...h..','..h...cvvvc...h..','..h....sss....h..','..h..rrrrrrr..h..','..h.rrrrrrrrr.h..','..h.rrRrrrRrr.h..','..h.rrRrrrRrr.h..','..hhhgghhhgghhh..','..h..kkkkkkk..h..','..nnnkkknkkknnn..','.....kk...kk.....','.....kk...kk.....','....vvv...vvv....','....tt.....tt....','....tt.....tt....','...tt.......tt...'];
+const EMPTY=[...TOP,...Array(8).fill('..h...........h..'),'..hhhhhhhhhhhhh..','..h...........h..','..nnnnnnnnnnnnn..'];
+function stitch(rows){
+  const u=18,v=16,c=document.createElement('canvas');c.width=rows[0].length*u;c.height=rows.length*v+10;const g=c.getContext('2d');
+  rows.forEach((r,y)=>[...r].forEach((k,x)=>{if(k=='.')return;const X=x*u,Y=y*v;
+    for(const q of[0,1]){g.save();g.translate(X+u/2,Y);if(q)g.scale(-1,1);
+      g.beginPath();g.moveTo(.3,8);g.quadraticCurveTo(5,-1,u/2+.6,-1);g.lineTo(u/2+.6,v*.72);g.quadraticCurveTo(5,v+1,.3,v+9);g.closePath();
+      g.fillStyle=YARN[k];g.fill();g.globalAlpha=.22;g.strokeStyle=q?'#000':'#fff';g.lineWidth=1.3;g.stroke();g.restore()}}));
+  return c}
+const sprSki=stitch(SKIER),sprRide=stitch(RIDER),sprEmpty=stitch(EMPTY);
+
+/* ---------- textures ---------- */
+function words(lines){
+  const c=document.createElement('canvas');c.width=2048;c.height=1024;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,2048,1024);
+  let px=400;g.font=px+'px Bagel';const w=Math.max(...lines.map(l=>g.measureText(l).width));px=Math.min(px*1800/w,820/lines.length);
+  g.font=px+'px Bagel';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';lines.forEach((l,i)=>g.fillText(l,1024,512+(i-(lines.length-1)/2)*px*1.02));return c}
+function forest(){ // conifers seen from flat on your back in the snow
+  const S=1536,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');let z=11;const R=()=>(z=(z*16807)%2147483647)/2147483647;
+  g.translate(S/2,S/2);g.scale(S,S);g.lineCap='round';const n=19;
+  const order=[...Array(n).keys()].sort(()=>R()-.5);
+  for(const i of order){const a=(i+R()*.7)/n*Math.PI*2,tip=.07+R()*.16,len=.85-tip,wid=.07+R()*.05,d=R();
+    g.save();g.rotate(a);g.translate(tip,0);
+    const base=[mix(20,36,d),mix(44,62,d),mix(48,58,d)];
+    const edge=[[0,0]];for(let s=.01;s<len;s+=.012)edge.push([s+.012*R(),wid*.62*Math.min(1,s*3.2)**.8*(.6+R()*.6)]);
+    g.fillStyle=`rgb(${base.map(v=>v*.62|0)})`;g.beginPath();g.moveTo(0,0);for(const[x,y]of edge)g.lineTo(x,y);for(const[x,y]of edge.reverse())g.lineTo(x,-y*(.8+R()*.4));g.fill();
+    g.strokeStyle='#2a2d33';
+    for(let s=len;s>0;s-=.02){g.lineWidth=.002+s*.034;g.beginPath();g.moveTo(s,0);g.lineTo(s-.022,0);g.stroke()}
+    for(let s=len;s>0;s-=.0045+s*.0045){for(const q of[-1,1]){if(R()<.1)continue;
+      const w=(.006+wid*Math.min(1,s*3.2)**.8)*(.55+R()*.65),bx=w*(.25+R()*.45),l=.55+R()*.75,snow=R()<.16;
+      g.strokeStyle=snow?`rgba(190,206,228,.8)`:`rgb(${base.map(v=>v*l|0)})`;
+      g.lineWidth=.0022;g.beginPath();g.moveTo(s,0);g.quadraticCurveTo(s+bx*.2,q*w*.6,s+bx,q*w);g.stroke();
+      g.lineWidth=.0015;g.beginPath();
+      for(let k=.12;k<1;k+=.085){const px=s+bx*k*k*.9+bx*.1*k,py=q*w*k,nl=.016*(1.15-k)*(.6+R()*.8);g.moveTo(px,py);g.lineTo(px+nl,py+q*nl*.55);g.moveTo(px,py);g.lineTo(px-nl*.6,py+q*nl*.8)}
+      g.stroke()}}
+    g.restore()}
+  return c}
+function spread(){ // when the knitting reaches each part of the photo
+  const W=128,H=170,d=new Uint8Array(W*H*4),pts=[];for(let i=0;i<=240;i++){const t=i/240,p=ski(t);pts.push([p.x*ASPECT,p.y,t,.3+p.s])}
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const X=(x+.5)/W*ASPECT,Y=(y+.5)/H;let m=9;for(const[a,b,t,s]of pts){const v=t+.015+Math.hypot(a-X,b-Y)*.85/Math.sqrt(s);if(v<m)m=v}
+    const i=(y*W+x)*4;d[i]=cl(m/2)*255;d[i+3]=255}
+  return{W,H,d}}
+
+/* ---------- sound ---------- */
+const FILES=['carve','hum'],A={on:false};
+async function soundOn(){
+  if(!A.ctx){
+    const x=A.ctx=new(window.AudioContext||webkitAudioContext)();
+    A.out=x.createGain();A.out.gain.value=0;const comp=x.createDynamicsCompressor();A.out.connect(comp).connect(x.destination);
+    const ir=x.createBuffer(2,x.sampleRate*3.2,x.sampleRate);for(const c of[0,1]){const d=ir.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**3.2}
+    A.room=x.createConvolver();A.room.buffer=ir;const wet=x.createGain();wet.gain.value=.55;A.room.connect(wet).connect(A.out);
+    // a soft chord in G, the note the real lift hums
+    A.pad=x.createGain();A.pad.gain.value=0;const lp=x.createBiquadFilter();lp.type='lowpass';lp.frequency.value=620;A.padF=lp;A.pad.connect(lp);lp.connect(A.out);lp.connect(A.room);
+    [97.8,146.5,195.6,246.4,293].forEach((f,i)=>{for(const d of[-5,5]){const o=x.createOscillator(),g=x.createGain(),l=x.createOscillator(),lg=x.createGain();o.type='triangle';o.frequency.value=f;o.detune.value=d;g.gain.value=.05;l.frequency.value=.05+i*.021;lg.gain.value=.03;l.connect(lg).connect(g.gain);o.connect(g).connect(A.pad);o.start();l.start()}});
+    A.buf={};A.loop={};
+    FILES.forEach(async n=>{try{const r=await fetch(n+'.mp3');A.buf[n]=await x.decodeAudioData(await r.arrayBuffer());
+      if(n=='hum'){const s=x.createBufferSource(),f=x.createBiquadFilter(),g=x.createGain();s.buffer=A.buf[n];s.loop=true;s.loopStart=.05;s.loopEnd=s.buffer.duration-.05;f.type='lowpass';f.frequency.value=400;g.gain.value=0;s.connect(f).connect(g).connect(A.out);s.start(0,.05);A.loop[n]={f,g}}}catch(e){console.warn('sound',n,e)}})}
+  A.ctx.resume();A.on=true;A.muted=false;A.out.gain.setTargetAtTime(.9,A.ctx.currentTime,.5);label()}
+function soundOff(){A.on=false;A.muted=true;A.out&&A.out.gain.setTargetAtTime(0,A.ctx.currentTime,.15);label()}
+function play(n,{gain=.5,rate=1,pan=0,from=0,wet=0,dur}={}){
+  if(!A.on||!A.buf[n])return;const x=A.ctx,s=x.createBufferSource(),g=x.createGain(),p=x.createStereoPanner(),t=x.currentTime;
+  s.buffer=A.buf[n];s.playbackRate.value=rate;p.pan.value=pan;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+.2);
+    s.connect(g).connect(p).connect(A.out);if(wet){const w=x.createGain();w.gain.value=wet;p.connect(w).connect(A.room)}s.start(t,from);if(dur){g.gain.setTargetAtTime(0,t+dur,.5);s.stop(t+dur+3)}}
+const SCALE=[783,879,987,1174,1318,1566];
+function bell(i,pan=0,gain=.07){if(!A.on)return;const x=A.ctx,t=x.currentTime,f=SCALE[(i%6+6)%6]/2,p=x.createStereoPanner();p.pan.value=pan;p.connect(A.out);p.connect(A.room);
+  [[1,1,2.2],[2.01,.35,1.1],[5.4,.1,.35]].forEach(([m,a,d])=>{const o=x.createOscillator(),g=x.createGain();o.frequency.value=f*m;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain*a,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(p);o.start(t);o.stop(t+d+.1)})}
+
+/* ---------- scroll, buttons ---------- */
+let auto=0,P=0,prevP=0,speed=0,liftTo=0,liftAmt=0,climb=0;
+const max=()=>document.documentElement.scrollHeight-innerHeight,where=()=>cl(scrollY/max());
+const goLabel=()=>auto?'Pause':where()>.96?'Ride the lift up':liftTo&&where()>.03?'Keep riding up':where()>.03?'Keep skiing':'Ski down';
+function label(){$('snd').textContent=A.on?'Sound is on':'Sound is off';$('snd').setAttribute('aria-pressed',A.on);const l=goLabel();if($('go').textContent!=l)$('go').textContent=l}
+$('snd').onclick=()=>A.on?soundOff():soundOn();
+let autoY=0;
+$('go').onclick=()=>{if(!A.on&&!A.muted)soundOn();if(auto){auto=0;return label()}
+  const up=where()>.96||(liftTo&&where()>.03);if(calm){scrollTo(0,up?0:max());return}auto=up?-1:1;autoY=scrollY;label()};
+for(const e of['wheel','touchstart','keydown'])addEventListener(e,v=>{if(auto&&!(v.target.closest&&v.target.closest('nav'))){auto=0;label()}},{passive:true});
+const ptr={x:0,y:0,X:0,Y:0};addEventListener('pointermove',e=>{ptr.X=e.clientX/innerWidth*2-1;ptr.Y=e.clientY/innerHeight*2-1});
+
+/* ---------- drawing ---------- */
+const load=src=>new Promise((r,j)=>{const i=new Image;i.onload=()=>r(i);i.onerror=j;i.src=src});
+async function start(){
+  const gl=$('gl').getContext('webgl2',{antialias:false,alpha:false});if(!gl)return;
+  const[img]=await Promise.all([load('run.jpg'),document.fonts.load('100px Bagel',"It's")]);
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));return o};
+  const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID%2,gl_VertexID/2)*4.-1.;gl_Position=vec4(p,0,1);}'));
+  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,$('fs').textContent.trim()));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pr));gl.useProgram(pr);
+  const loc={},U=(n,...v)=>{loc[n]??=gl.getUniformLocation(pr,n);gl['uniform'+v.length+'f'](loc[n],...v)};
+  let unit=0;const texs={};
+  const tex=(n,src)=>{const k=texs[n]??=(()=>{const t=gl.createTexture(),k=unit++;gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(gl.getUniformLocation(pr,n),k);return k})();
+    gl.activeTexture(gl.TEXTURE0+k);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,n=='trees');
+    if(src.d)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,src.W,src.H,0,gl.RGBA,gl.UNSIGNED_BYTE,src.d);else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
+    gl.generateMipmap(gl.TEXTURE_2D);for(const w of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,w,n=='trees'?gl.MIRRORED_REPEAT:gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)};
+  tex('photo',img);tex('when',spread());tex('trees',forest());
+  const fx=$('fx'),g=fx.getContext('2d');let W,H,D,narrow=null;
+  const fit=()=>{W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,1.5);for(const c of[$('gl'),fx]){c.width=W*D|0;c.height=H*D|0}gl.viewport(0,0,$('gl').width,$('gl').height);
+    const nw=W/H<1;if(nw!==narrow){narrow=nw;tex('text1',words(nw?["It's","gonna be","alright,"]:["It's gonna","be alright,"]));tex('text2',words(nw?["you're","gonna be","okay."]:["you're gonna","be okay."]))}};
+  fit();addEventListener('resize',fit);document.documentElement.classList.add('gl');
+  const snow=[];let last=performance.now(),turn=0,tower=0;
+
+  function frame(now){
+    requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;const T=calm?0:now/1000;
+    if(auto){autoY=cl(autoY+auto*max()*dt/(auto>0?34:28),0,max());scrollTo(0,autoY);if(autoY<=0||autoY>=max())auto=0}
+    const to=where();P+=(to-P)*(calm?1:1-Math.exp(-dt*6));const v=(P-prevP)/Math.max(dt,.001);speed+=(Math.abs(v)-speed)*.1;
+    climb=cl(climb-v*dt*30,-.3,1);if(v<-.002&&climb>.15)liftTo=1;if(v>.002&&climb<=0)liftTo=0;if(P<.02)liftTo=0;
+    liftAmt+=(liftTo-liftAmt)*(calm?1:1-Math.exp(-dt*4));label();
+    ptr.x+=(ptr.X-ptr.x)*.04;ptr.y+=(ptr.Y-ptr.y)*.04;
+
+    const t=(P-.2)/.52,look=ss(.73,.84,P),A0=W/H,z=A0>ASPECT?1:1.06;
+    let sw,shh;if(A0>ASPECT){sw=1/z;shh=ASPECT/A0/z}else{shh=1/z;sw=A0/ASPECT/z}
+    const top=shh/2,bot=1-shh/2,lip=cl(.66,top,bot),up=chair(cl(t));
+    let down=mix(mix(top,bot,ss(.05,.24,P)),lip,ss(.3,.7,P)),ride=cl(up.y+.1*up.s+.06,top,bot);ride=mix(ride,top,ss(.3,.08,P));
+    let cy=mix(down,ride,ss(0,1,liftAmt));cy=mix(cy,top,ss(.71,.84,P));
+    const want=mix(ski(cl(t)).x,up.x,liftAmt),cx=cl(mix(.5,want,ss(.15,.3,P)),sw/2,1-sw/2),L=cx-sw/2,Tp=cy-shh/2,pw=W/sw,ph=H/shh,X=x=>(x-L)*pw,Y=y=>(y-Tp)*ph;
+
+    // letters
+    const tw=narrow?Math.min(W*1.62,H*1.1):Math.min(W*.86,H*1.3),y1=(narrow?H*.27:H*.36)-(cy-top)*ph*.45,d1=ss(.02,.19,P)*1.0,d2=1-ss(.85,.965,P);
+    U('res',W*D,H*D);U('cam',L,Tp,sw,shh);U('knit',cl(t*1.5,0,1.7));U('stitches',Math.round(pw/(narrow?8:10)));U('look',look);U('time',T%600);U('ptr',ptr.x,ptr.y);
+    U('tsize1',tw*D,tw*.5*D);U('tsize2',tw*D,tw*.5*D);U('y1',y1*D);U('y2',H*.63*D);U('d1',d1);U('d2',d2);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+
+    // skier, tracks, lift
+    g.setTransform(D,0,0,D,0,0);g.clearRect(0,0,W,H);const vis=1-ss(.72,.775,P);
+    if(vis>0){
+      const dn=(1-liftAmt)*vis;
+      if(t>0){ // two grooves that stay behind
+        for(const off of[-1,1]){g.lineCap='round';let a=ski(0);const end=Math.min(t,1);for(let i=1;i<=end*260;i++){const b=ski(i/260),o=off*.011;
+          g.globalAlpha=vis*.5*(.35+.65*b.s**.3);g.strokeStyle='#5f7fb4';g.lineWidth=Math.max(.7,.0065*b.s*ph);g.beginPath();g.moveTo(X(a.x+o*a.s),Y(a.y));g.lineTo(X(b.x+o*b.s),Y(b.y));g.stroke();a=b}}}
+      if(t>-.04&&t<1.02&&dn>.01){const q=ski(Math.max(t,-.04)),hh=.2*q.s*ph,ww=hh*sprSki.width/sprSki.height,x=X(q.x),y=Y(q.y);
+        g.globalAlpha=dn*(1-ss(.95,1.01,t));
+        g.save();g.translate(x,y);g.fillStyle='rgba(50,78,130,.35)';g.beginPath();g.ellipse(ww*.35,-hh*.02,ww*.75,hh*.07,0,0,7);g.fill();g.rotate(q.lean*.3*cl(speed*14,.25,1));g.drawImage(sprSki,-ww/2,-hh*.97,ww,hh);g.restore();
+        if(!calm&&liftAmt<.3&&speed>.012)for(let i=0;i<3;i++)snow.push({x:q.x+(Math.random()-.5)*.05*q.s,y:q.y,vx:-q.lean*(.1+Math.random()*.25)*q.s,vy:-(.1+Math.random()*.25)*q.s,s:q.s,a:1})}
+      for(let i=snow.length-1;i>=0;i--){const f=snow[i];f.a-=dt*1.8;if(f.a<=0){snow.splice(i,1);continue}f.x+=f.vx*dt;f.y+=f.vy*dt;f.vy+=.7*f.s*dt;g.globalAlpha=f.a*vis;g.fillStyle='#fff';g.beginPath();g.arc(X(f.x),Y(f.y),Math.max(.6,.006*f.s*ph*(1.3-f.a*.5)),0,7);g.fill()}
+      const la=liftAmt*vis*ss(.16,.23,P);
+      if(la>.01){g.globalAlpha=la;g.strokeStyle=YARN.h;g.lineCap='round';
+        const far=chair(1.2),near={x:mix(.47,.74,1.9),y:.655-.6*1.9};
+        g.lineWidth=2;g.beginPath();g.moveTo(X(far.x),Y(far.y));g.lineTo(X(near.x),Y(near.y));g.stroke();
+        for(const tt of[...TOWERS].reverse()){const c=chair(tt),w=c.s*ph,px=X(c.x+.17*c.s);g.lineWidth=Math.max(1,.03*w);g.strokeStyle='#56617c';g.beginPath();g.moveTo(px,Y(c.y)-.02*w);g.lineTo(px,Y(.664+.3*c.s));g.moveTo(px,Y(c.y)-.02*w);g.lineTo(X(c.x)-.05*w,Y(c.y)-.02*w);g.stroke()}
+        const sit=(s,spr,sway)=>{const c={x:mix(.47,.74,s),y:.655-.6*s},hh=.3*s*ph*spr.height/sprRide.height,ww=hh*spr.width/spr.height;g.save();g.translate(X(c.x),Y(c.y));g.rotate(sway);g.drawImage(spr,-ww/2,0,ww,hh);g.restore()};
+        const q=size(cl(t,0,1)),sw2=calm?0:Math.sin(T*1.7)*.025;
+        for(const k of[.14,.37])if(q*k>.02)sit(q*k,sprEmpty,sw2*.7);sit(Math.max(q,.03),sprRide,sw2);}
+    }
+    g.globalAlpha=1;
+    sound(t,look,dt);prevP=P}
+
+  function sound(t,look,dt){
+    const k=Math.floor(t*TURNS*2+.5),tw=TOWERS.filter(x=>x<t).length;
+    if(k!=turn&&t>0&&t<1){if(!liftTo){const side=k%2?1:-1;play('carve',{gain:.5*(1-t*.55),rate:.92+Math.random()*.25,pan:side*.5,wet:.18,dur:1.9});bell(5-(k%6),side*.4)}turn=k}
+    if(tw!=tower){if(liftTo&&t>-.1&&t<1.1){bell(5-tw,0,.06);bell(7-tw,.2,.04)}tower=tw}
+    if(!A.on)return;const c=A.ctx.currentTime,at=(p,v,s=.25)=>p.setTargetAtTime(v,c,s);
+    if(A.loop.hum){at(A.loop.hum.g.gain,liftAmt*.55*ss(.06,.2,P)*(1-look*.7),.6);at(A.loop.hum.f.frequency,700+liftAmt*1500)}
+    if(look>.5)for(let i=0;i<3;i++)if(Math.random()<dt*.28)bell(Math.random()*6|0,Math.random()*1.4-.7,.035);
+    at(A.pad.gain,.35+look*.3+liftAmt*.12,.8);at(A.padF.frequency,520+look*700+liftAmt*250,.8)}
+  P=prevP=where();requestAnimationFrame(frame)}
+start().catch(e=>{console.error(e);document.documentElement.classList.remove('gl');$('gl').style.display='none'});
+}</script>
+</body></html>
