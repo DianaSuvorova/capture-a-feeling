@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>blue</title>
-<meta name="claude:search" content="A full-screen photo of a snowy ski run between tall pines under a blue sky. It fades in over a plain sky blue, and scrolling plays sound while the picture stays still: skis carving through snow on the way down, the hum of a chairlift on the way up. Part of a series of small web art pieces.">
+<meta name="claude:search" content="A full-screen photo of a snowy ski run between tall pines under a blue sky. It fades in over a plain sky blue, and scrolling moves a tiny embroidered skier while the picture stays still. Scroll down and he skis, to the sound of skis carving through snow; scroll up and he rides a chairlift, to its hum. Part of a series of small web art pieces.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="../fonts.css">
 <style>
@@ -9,17 +9,70 @@ html,body{height:100%}
 body{margin:0;background:#40689e;overflow:hidden;overscroll-behavior:none;touch-action:pinch-zoom}
 img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 55%;transition:opacity 1.6s ease}
 .wait{opacity:0}
+#stage{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #hint{position:fixed;left:0;right:0;bottom:max(28px,env(safe-area-inset-bottom,0px));margin:0;text-align:center;color:#fff;font:400 15px/1.4 var(--mono);text-shadow:0 0 14px rgba(20,40,80,.9),0 1px 2px rgba(20,40,80,.8);pointer-events:none;opacity:0;transition:opacity .6s}
 #hint.on{opacity:1}
 @media(prefers-reduced-motion:reduce){img{transition:none}}
 </style></head><body>
 <img id="photo" src="run-1932.jpg" srcset="run-1400.jpg 1400w, run-1932.jpg 1932w" sizes="max(100vw, 75vh)" alt="A snowy ski run between tall pines, with hills beyond and the sun low in a blue sky">
+<canvas id="stage" aria-hidden="true"></canvas>
 <p id="hint" role="status"></p>
 <script>{
 const p=document.getElementById('photo'),show=()=>requestAnimationFrame(()=>p.classList.remove('wait'));
 p.classList.add('wait');p.decode().then(show,show);
 
-// The photo never moves: only the sound answers.
+/* ---------- a tiny stitched skier ---------- */
+const stage=document.getElementById('stage'),g2=stage.getContext('2d'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const THREAD={ink:[34,42,74],red:[190,32,46],wine:[92,20,48],skin:[226,184,158],cream:[243,239,230],wood:[150,104,66]};
+const LONG=3400; // how much scrolling takes him from top to bottom
+// Each limb is a line of slanted satin stitches. Drawn on a 24 x 24 grid, facing right.
+const SKIING=[['wood',.9,[2,21.8],[20,21.8],[22.6,20.2]],['ink',.9,[4,23.2],[21.4,23.2],[23.8,21.6]],
+  ['ink',.7,[17.6,11.6],[20.2,20.6]],['ink',2.7,[9,13],[13.6,16.2],[11.6,21]],['red',4.2,[9.2,13],[13,7.2]],
+  ['wine',1.9,[12.6,8.2],[15,11.8],[17.8,11.2]],['skin',2.5,[14.6,4.9],[14.9,4.1]],['wine',2.9,[13.2,3.2],[16,2.7]],['cream',1.3,[14,.9],[14.5,.9]]];
+const CHAIR=[['ink',.8,[12,-13],[12,-9],[6.6,-6],[6.6,12.6]],['wood',1.5,[6.4,13.6],[17,13.6]]];
+const RIDING=[...CHAIR,['wood',.9,[12.5,21.4],[22,20.6],[24,19]],['ink',2.7,[9.6,11.8],[16.4,12.3],[17,19.4]],['red',4.2,[9.8,11.8],[10.3,5.6]],
+  ['wine',1.9,[10.4,6.8],[12.6,10],[15.2,9.6]],['skin',2.5,[11.2,2.9],[11.5,2.1]],['wine',2.9,[9.8,1.2],[12.6,.8]],['cream',1.3,[10.9,-1],[11.4,-1]]];
+function sew(parts){const U=10,c=document.createElement('canvas');c.width=30*U;c.height=42*U;const g=c.getContext('2d');let z=7;const r=()=>(z=z*16807%2147483647)/2147483647;
+  g.scale(U,U);g.translate(3,15);g.lineCap=g.lineJoin='round';
+  for(const[,w,...p]of parts){g.strokeStyle='rgba(243,239,230,.8)';g.lineWidth=w+.8;g.beginPath();p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.stroke()}
+  for(const[k,w,...p]of parts){const col=THREAD[k];g.strokeStyle=`rgb(${col.map(v=>v*.78|0)})`;g.lineWidth=w*.9;g.beginPath();p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.stroke();
+    for(let i=1;i<p.length;i++){const[a,b]=p[i-1],[x,y]=p[i],L=Math.hypot(x-a,y-b),dx=(x-a)/L,dy=(y-b)/L;
+      for(let s=0;s<=L;s+=.52){const l=.84+r()*.42,h=w/2*(.92+r()*.16),sl=w*.16;g.strokeStyle=`rgb(${col.map(v=>Math.min(255,v*l+(l>1.1?14:0))|0)})`;g.lineWidth=.42;
+        const X=a+dx*s,Y=b+dy*s;g.beginPath();g.moveTo(X-dy*h-dx*sl,Y+dx*h-dy*sl);g.lineTo(X+dy*h+dx*sl,Y-dx*h+dy*sl);g.stroke()}}}
+  return c}
+const art={ski:sew(SKIING),ride:sew(RIDING),chair:sew(CHAIR)};
+let W,H,size,goal=0,at=0,ride=0,hop=0,face=1,lean=0,last=0,drawing=false;
+const ease=x=>x*x*(3-2*x),mix=(a,b,t)=>a+(b-a)*t;
+const slope=t=>{const w=Math.min(W*.13,H*.2);return[W*mix(.57,.36,t)+w*Math.sin(t*Math.PI*6.5)*(.55+.45*t),H*mix(.13,.9,t)]};
+const cable=t=>[W*mix(.84,.56,t),H*mix(.1,.86,t)]; // where the chair's seat hangs
+function put(img,x,y,ax,ay,flip,rot){const k=size/24;g2.save();g2.translate(x,y);g2.rotate(rot);g2.scale(flip*k/10,k/10);g2.drawImage(img,-(ax+3)*10,-(ay+15)*10);g2.restore()}
+function draw(now){
+  const dt=Math.min(.12,(now-last)/1000||.016);last=now;
+  const was=at;at+=(goal-at)*(calm?1:1-Math.exp(-dt*5));if(Math.abs(goal-at)<.0004)at=goal;
+  if(at<.004&&goal==0)ride=0; // step off at the top
+  hop=calm?ride:Math.max(0,Math.min(1,hop+(ride?dt:-dt)/.7));
+  const h=ease(hop),[sx,sy]=slope(at),[cx,cy]=cable(at),[nx,ny]=slope(Math.min(1,at+.01)),[px,py]=slope(Math.max(0,at-.01));
+  const dx=nx-px,dy=ny-py;if(Math.abs(dx)>1)face=dx>0?1:-1;
+  const want=Math.min(.62,Math.atan2(dy,Math.abs(dx))*.6);lean+=(want-lean)*.15;
+  g2.clearRect(0,0,W,H);
+  const sway=calm?0:Math.sin(now/620)*.035;
+  if(h>0){ // the lift appears only while he rides it
+    const[ax,ay]=cable(-.4),[bx,by]=cable(1.4),up=size*26/24;g2.globalAlpha=h;
+    for(const[c,w,o]of[['rgba(243,239,230,.7)',1.9,0],['rgb(34,42,74)',1,0]]){g2.strokeStyle=c;g2.lineWidth=w;g2.beginPath();g2.moveTo(ax,ay-up+o);g2.lineTo(bx,by-up+o);g2.stroke()}
+    for(const k of[-.66,-.33,.33,.66]){const[x,y]=cable(at+k);put(art.chair,x,y-up,12,-13,1,-sway)}
+    if(hop<.96){put(art.chair,cx,cy-up,12,-13,1,sway)}
+    g2.globalAlpha=1}
+  if(hop>=.96)put(art.ride,cx,cy-size*26/24,12,-13,1,sway);
+  else put(art.ski,mix(sx,cx,h),mix(sy,cy,h)-Math.sin(h*Math.PI)*size*.3,12,22,h>.05?(ride?1:-1):face,(h>.05?0:face*lean));
+  drawing=at!=goal||(hop>0&&hop<1)||hop>0||Math.abs(want-lean)>.004;
+  if(drawing)requestAnimationFrame(draw)}
+const wake=()=>{if(!drawing){drawing=true;last=performance.now();requestAnimationFrame(draw)}};
+function fit(){W=innerWidth;H=innerHeight;const d=Math.min(devicePixelRatio||1,2);stage.width=W*d;stage.height=H*d;g2.setTransform(d,0,0,d,0,0);g2.imageSmoothingQuality='high';size=Math.max(30,Math.min(42,Math.min(W,H)*.052));wake()}
+addEventListener('resize',fit);fit();
+function travel(amount){goal=Math.max(0,Math.min(1,goal+amount/LONG));ride=amount<0&&at>.004?1:0;wake()}
+
+/* ---------- sound ---------- */
+// The photo never moves: only the skier and the sound answer.
 // Scroll down: skis carving (carve.mp3). Scroll up: the chairlift hum (hum.mp3).
 const hint=document.getElementById('hint'),Ctx=window.AudioContext||window.webkitAudioContext;
 const ac=new Ctx(),bus=()=>{const g=ac.createGain();g.gain.value=0;g.connect(ac.destination);return g},down=bus(),up=bus();
@@ -40,6 +93,7 @@ function turn(now){ // one carve, leaning to one side and then the other
 function swell(g,now,level,rise,hold,fall){g.cancelScheduledValues(now);g.setTargetAtTime(level,now,rise);g.setTargetAtTime(0,now+hold,fall)}
 function scrolled(amount){
   if(!amount)return;
+  travel(amount);
   if(ac.state!='running'){ac.resume();hint.textContent='Click or tap for sound';hint.classList.add('on');return}
   const now=ac.currentTime,rest=now-lastMove,way=Math.sign(amount),turned=way!=lastWay;lastMove=now;lastWay=way;
   force=Math.min(1,force*Math.exp(-rest*3)+Math.abs(amount)/500);
