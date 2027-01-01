@@ -1,18 +1,58 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>blue</title>
-<meta name="claude:search" content="A full-screen photo of a snowy ski run between tall pines under a blue sky. It fades in over a plain sky blue. Part of a series of small web art pieces.">
+<meta name="claude:search" content="A full-screen photo of a snowy ski run between tall pines under a blue sky. It fades in over a plain sky blue, and scrolling plays sound while the picture stays still: skis carving through snow on the way down, the hum of a chairlift on the way up. Part of a series of small web art pieces.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../fonts.css">
 <style>
 html,body{height:100%}
-body{margin:0;background:#40689e;overflow:hidden}
+body{margin:0;background:#40689e;overflow:hidden;overscroll-behavior:none;touch-action:pinch-zoom}
 img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 55%;transition:opacity 1.6s ease}
 .wait{opacity:0}
+#hint{position:fixed;left:0;right:0;bottom:max(28px,env(safe-area-inset-bottom,0px));margin:0;text-align:center;color:#fff;font:400 15px/1.4 var(--mono);text-shadow:0 0 14px rgba(20,40,80,.9),0 1px 2px rgba(20,40,80,.8);pointer-events:none;opacity:0;transition:opacity .6s}
+#hint.on{opacity:1}
 @media(prefers-reduced-motion:reduce){img{transition:none}}
 </style></head><body>
 <img id="photo" src="run-1932.jpg" srcset="run-1400.jpg 1400w, run-1932.jpg 1932w" sizes="max(100vw, 75vh)" alt="A snowy ski run between tall pines, with hills beyond and the sun low in a blue sky">
+<p id="hint" role="status"></p>
 <script>{
 const p=document.getElementById('photo'),show=()=>requestAnimationFrame(()=>p.classList.remove('wait'));
 p.classList.add('wait');p.decode().then(show,show);
+
+// The photo never moves: only the sound answers.
+// Scroll down: skis carving (carve.mp3). Scroll up: the chairlift hum (hum.mp3).
+const hint=document.getElementById('hint'),Ctx=window.AudioContext||window.webkitAudioContext;
+const ac=new Ctx(),bus=()=>{const g=ac.createGain();g.gain.value=0;g.connect(ac.destination);return g},down=bus(),up=bus();
+let carve=null,side=1,lastCarve=-9,lastMove=-9,lastWay=0,force=0,touchY=null;
+const load=f=>fetch(f).then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b)).catch(e=>console.warn('sound',f,e));
+load('carve.mp3').then(b=>carve=b);
+load('hum.mp3').then(b=>{ // blend the end into the start so the hum never clicks
+  if(!b)return;const sr=b.sampleRate,cut=sr*.1|0,x=sr,n=b.length-2*cut-x,l=ac.createBuffer(b.numberOfChannels,n,sr);
+  for(let c=0;c<b.numberOfChannels;c++){const i=b.getChannelData(c),o=l.getChannelData(c);
+    for(let k=0;k<n;k++){const t=k/x*Math.PI/2;o[k]=k<x?i[cut+k]*Math.sin(t)+i[cut+n+k]*Math.cos(t):i[cut+k]}}
+  const s=ac.createBufferSource();s.buffer=l;s.loop=true;s.connect(up);s.start()});
+
+function turn(now){ // one carve, leaning to one side and then the other
+  const s=ac.createBufferSource(),g=ac.createGain(),p=ac.createStereoPanner();
+  s.buffer=carve;s.playbackRate.value=.92+Math.random()*.16;p.pan.value=side*.45;side=-side;
+  g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(1,now+.12);g.gain.setTargetAtTime(0,now+1.9,.5);
+  s.connect(g).connect(p).connect(down);s.start(now,.6);s.stop(now+4);lastCarve=now}
+function swell(g,now,level,rise,hold,fall){g.cancelScheduledValues(now);g.setTargetAtTime(level,now,rise);g.setTargetAtTime(0,now+hold,fall)}
+function scrolled(amount){
+  if(!amount)return;
+  if(ac.state!='running'){ac.resume();hint.textContent='Click or tap for sound';hint.classList.add('on');return}
+  const now=ac.currentTime,rest=now-lastMove,way=Math.sign(amount),turned=way!=lastWay;lastMove=now;lastWay=way;
+  force=Math.min(1,force*Math.exp(-rest*3)+Math.abs(amount)/500);
+  if(way>0){
+    if(carve&&now-lastCarve>.45&&(turned||rest>.25||now-lastCarve>1.5))turn(now);
+    swell(down.gain,now,.35+.55*force,.08,.5,.45);if(turned)swell(up.gain,now,0,.25,0,.25)}
+  else{swell(up.gain,now,.45+.5*force,.35,.6,.8);if(turned)swell(down.gain,now,0,.2,0,.2)}}
+function unlock(){if(ac.state!='running')ac.resume()}
+ac.onstatechange=()=>{if(ac.state=='running')hint.classList.remove('on')};
+for(const e of['pointerdown','pointerup','touchend','click','keydown'])addEventListener(e,unlock);
+addEventListener('wheel',e=>{if(!e.ctrlKey)scrolled(e.deltaY*(e.deltaMode?30:1))},{passive:true});
+addEventListener('touchstart',e=>touchY=e.touches[0].clientY,{passive:true});
+addEventListener('touchmove',e=>{if(e.touches.length>1)return;const y=e.touches[0].clientY;if(Math.abs(y-touchY)>2)scrolled((touchY-y)*3);touchY=y},{passive:true});
+addEventListener('keydown',e=>{const k=e.key,u=k=='ArrowUp'||k=='PageUp'||(k==' '&&e.shiftKey);if(u||['ArrowDown','PageDown',' '].includes(k))scrolled(u?-160:160)});
 }</script>
 </body></html>
