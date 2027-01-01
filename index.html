@@ -1,24 +1,26 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Capture a feeling</title>
-<meta name="claude:search" content="Landing page for Capture a feeling, a series of small interactive web art pieces. A very plain page in monospace type: the series title and a list of pieces to open. The first is skiing.">
+<meta name="claude:search" content="Landing page for Capture a feeling, a series of small interactive web art pieces. A very plain page in monospace type: the series title and a list of pieces to open. The first, blue, is about skiing.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="fonts.css">
 <style>
+/* #4b6a9f is the sky in the photo used in "blue" */
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;color-scheme:light;background:#f0efeb;color:#22304d;font:400 17px/1.5 var(--mono)}
+body{margin:0;color-scheme:light;background:#f0efeb;color:#4b6a9f;font:400 17px/1.5 var(--mono);transition:background .8s}
 main{min-height:100%;padding:clamp(24px,6vw,72px);display:flex;flex-direction:column;justify-content:space-between;gap:64px}
 h1{margin:0;font:inherit}
 ul{margin:0;padding:0;list-style:none}
 a{display:inline-block;padding:10px 0;color:inherit;font-size:clamp(40px,9vw,96px);line-height:1.1;letter-spacing:-.04em;text-decoration:none}
 a:focus-visible{outline:2px solid;outline-offset:8px}
-a:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.15em}
+body:has(a:hover){background:#e8ecf0}
+@media(prefers-reduced-motion:reduce){body{transition:none}}
 </style></head><body>
 <main>
 <h1>Capture a feeling</h1>
 <ul>
-  <li><a href="skiing/index.html">skiing</a></li>
+  <li><a href="blue/index.html">blue</a></li>
   <!-- next feeling: copy the line above and add a folder -->
 </ul>
 </main>
