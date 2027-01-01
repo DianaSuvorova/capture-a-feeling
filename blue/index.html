@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>blue</title>
-<meta name="claude:search" content="A full-screen photo of a snowy ski run between tall pines under a blue sky. It fades in over a plain sky blue, and scrolling moves a tiny embroidered snowboarder in the lower right corner while the picture stays still. Scroll down and he rides the slope, to the sound of carving through snow; scroll up and he rides a chairlift, to its hum. Part of a series of small web art pieces.">
+<meta name="claude:search" content="A full-screen photo of a snowy ski run between tall pines under a blue sky. It fades in over a plain sky blue, and scrolling moves a tiny embroidered skier on the snow while the picture stays still. Scroll down and he skis, to the sound of skis carving through snow; scroll up and he rides a chairlift, to its hum. Part of a series of small web art pieces.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="../fonts.css">
 <style>
 html,body{height:100%}
 body{margin:0;background:#40689e;overflow:hidden;overscroll-behavior:none;touch-action:pinch-zoom}
-img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 55%;transition:opacity 1.6s ease}
+img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 60%;transition:opacity 1.6s ease}
 .wait{opacity:0}
 #stage{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #hint{position:fixed;left:0;right:0;bottom:max(28px,env(safe-area-inset-bottom,0px));margin:0;text-align:center;color:#fff;font:400 15px/1.4 var(--mono);text-shadow:0 0 14px rgba(20,40,80,.9),0 1px 2px rgba(20,40,80,.8);pointer-events:none;opacity:0;transition:opacity .6s}
@@ -21,16 +21,16 @@ img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 55
 const p=document.getElementById('photo'),show=()=>requestAnimationFrame(()=>p.classList.remove('wait'));
 p.classList.add('wait');p.decode().then(show,show);
 
-/* ---------- a tiny stitched snowboarder ---------- */
+/* ---------- a tiny stitched skier ---------- */
 const stage=document.getElementById('stage'),g2=stage.getContext('2d'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const THREAD={ink:[34,42,74],red:[190,32,46],wine:[92,20,48],skin:[226,184,158],cream:[243,239,230],wood:[150,104,66],sky:[64,112,176]};
-const LONG=2400; // how much scrolling takes him from top to bottom
+const THREAD={ink:[34,42,74],red:[190,32,46],wine:[92,20,48],skin:[226,184,158],cream:[243,239,230],wood:[150,104,66]};
+const LONG=2000; // how much scrolling takes him from top to bottom
 // Each limb is a line of slanted satin stitches. Drawn on a 24 x 24 grid, facing right.
-const BOARDING=[['sky',1.7,[1.6,20.9],[4,22.5],[20.2,22.5],[22.6,20.9]],['wine',1.9,[12.4,9],[8.6,9.8],[5.4,7.8]],
-  ['ink',3,[11.6,14],[7.9,17],[8.1,20.8]],['ink',3,[12.2,14],[16.3,16.8],[16.6,20.8]],['red',4.4,[11.8,14],[13,8]],
-  ['red',2,[13.2,9],[17.2,10.9],[19.6,10]],['wine',1.9,[19.8,9.9],[20.6,9.5]],['skin',2.5,[14.2,5.5],[14.5,4.7]],['wine',2.9,[12.8,3.9],[15.6,3.4]],['cream',1.3,[13.6,1.6],[14.1,1.6]]];
+const SKIING=[['wood',.9,[2,21.8],[20,21.8],[22.6,20.2]],['ink',.9,[4,23.2],[21.4,23.2],[23.8,21.6]],
+  ['ink',.7,[17.6,11.6],[20.2,20.6]],['ink',2.7,[9,13],[13.6,16.2],[11.6,21]],['red',4.2,[9.2,13],[13,7.2]],
+  ['wine',1.9,[12.6,8.2],[15,11.8],[17.8,11.2]],['skin',2.5,[14.6,4.9],[14.9,4.1]],['wine',2.9,[13.2,3.2],[16,2.7]],['cream',1.3,[14,.9],[14.5,.9]]];
 const CHAIR=[['ink',.8,[12,-13],[12,-9],[6.6,-6],[6.6,12.6]],['wood',1.5,[6.4,13.6],[17,13.6]]];
-const RIDING=[...CHAIR,['sky',1.7,[9.4,21],[11.4,22],[22.4,20.4],[24.2,18.8]],['ink',2.7,[9.6,11.8],[16.4,12.3],[17,19.4]],['red',4.2,[9.8,11.8],[10.3,5.6]],
+const RIDING=[...CHAIR,['wood',.9,[12.5,21.4],[22,20.6],[24,19]],['ink',2.7,[9.6,11.8],[16.4,12.3],[17,19.4]],['red',4.2,[9.8,11.8],[10.3,5.6]],
   ['wine',1.9,[10.4,6.8],[12.6,10],[15.2,9.6]],['skin',2.5,[11.2,2.9],[11.5,2.1]],['wine',2.9,[9.8,1.2],[12.6,.8]],['cream',1.3,[10.9,-1],[11.4,-1]]];
 function sew(parts){const U=10,c=document.createElement('canvas');c.width=30*U;c.height=42*U;const g=c.getContext('2d');let z=7;const r=()=>(z=z*16807%2147483647)/2147483647;
   g.scale(U,U);g.translate(3,15);g.lineCap=g.lineJoin='round';
@@ -40,13 +40,18 @@ function sew(parts){const U=10,c=document.createElement('canvas');c.width=30*U;c
       for(let s=0;s<=L;s+=.52){const l=.84+r()*.42,h=w/2*(.92+r()*.16),sl=w*.16;g.strokeStyle=`rgb(${col.map(v=>Math.min(255,v*l+(l>1.1?14:0))|0)})`;g.lineWidth=.42;
         const X=a+dx*s,Y=b+dy*s;g.beginPath();g.moveTo(X-dy*h-dx*sl,Y+dx*h-dy*sl);g.lineTo(X+dy*h+dx*sl,Y-dx*h+dy*sl);g.stroke()}}}
   return c}
-const art={board:sew(BOARDING),ride:sew(RIDING),chair:sew(CHAIR)};
+const art={ski:sew(SKIING),ride:sew(RIDING),chair:sew(CHAIR)};
 let W,H,size,goal=0,at=0,ride=0,hop=0,face=1,lean=0,last=0,drawing=false;
 const ease=x=>x*x*(3-2*x),mix=(a,b,t)=>a+(b-a)*t;
-// Everything happens in the lower right corner. [x, y] at the top, then at the bottom, as parts of the screen.
-const place=()=>W>H?{run:[.84,.5,.6,.91],lift:[.95,.5,.74,.91],wide:Math.min(W*.05,H*.09)}:{run:[.7,.62,.42,.92],lift:[.9,.62,.68,.92],wide:W*.07};
-const slope=t=>{const{run:[a,b,c,d],wide}=place();return[W*mix(a,c,t)+wide*Math.sin(t*Math.PI*5),H*mix(b,d,t)]};
-const cable=t=>{const{lift:[a,b,c,d]}=place();return[W*mix(a,c,t),H*mix(b,d,t)]}; // where the chair's seat hangs
+// Everything stays on the snow, in the lower right. SNOW and AIM follow how the photo is cropped (see object-position).
+const SNOW=.68,AIM=.6;
+let snow=0,run=[],lift=[];
+function place(){const ph=Math.max(H,W*4/3),tall=H>W;snow=(H-ph)*AIM+SNOW*ph;const room=H-snow;
+  size=Math.max(16,Math.min(32,room*.19));
+  run=[W*(tall?.74:.85),snow+size*1.05,W*(tall?.34:.56),H-Math.max(10,room*.1)];
+  lift=[W*.95,0,W*(tall?.5:.68),H-8-size*1.44];const k=(lift[3]-snow-6)/(W-lift[2]);lift[1]=snow+6+(W-lift[0])*k} // the cable leaves the screen just under the tree line
+const slope=t=>[mix(run[0],run[2],t)+W*.035*Math.sin(t*Math.PI*5),mix(run[1],run[3],t)];
+const cable=t=>[mix(lift[0],lift[2],t),mix(lift[1],lift[3],t)+size*26/24]; // where the chair's seat hangs
 function put(img,x,y,ax,ay,flip,rot){const k=size/24;g2.save();g2.translate(x,y);g2.rotate(rot);g2.scale(flip*k/10,k/10);g2.drawImage(img,-(ax+3)*10,-(ay+15)*10);g2.restore()}
 function draw(now){
   const dt=Math.min(.12,(now-last)/1000||.016);last=now;
@@ -65,16 +70,16 @@ function draw(now){
     if(hop<.96){put(art.chair,cx,cy-up,12,-13,1,sway)}
     g2.globalAlpha=1}
   if(hop>=.96)put(art.ride,cx,cy-size*26/24,12,-13,1,sway);
-  else put(art.board,mix(sx,cx,h),mix(sy,cy,h)-Math.sin(h*Math.PI)*size*.3,12,22,h>.05?(ride?1:-1):face,(h>.05?0:face*lean));
+  else put(art.ski,mix(sx,cx,h),Math.max(run[1],mix(sy,cy+size*.36,h)-Math.sin(h*Math.PI)*size*.3),12,22,h>.05?(ride?1:-1):face,(h>.05?0:face*lean));
   drawing=at!=goal||(hop>0&&hop<1)||hop>0||Math.abs(want-lean)>.004;
   if(drawing)requestAnimationFrame(draw)}
 const wake=()=>{if(!drawing){drawing=true;last=performance.now();requestAnimationFrame(draw)}};
-function fit(){W=innerWidth;H=innerHeight;const d=Math.min(devicePixelRatio||1,2);stage.width=W*d;stage.height=H*d;g2.setTransform(d,0,0,d,0,0);g2.imageSmoothingQuality='high';size=Math.max(30,Math.min(42,Math.min(W,H)*.052));wake()}
+function fit(){W=innerWidth;H=innerHeight;const d=Math.min(devicePixelRatio||1,2);stage.width=W*d;stage.height=H*d;g2.setTransform(d,0,0,d,0,0);g2.imageSmoothingQuality='high';place();wake()}
 addEventListener('resize',fit);fit();
 function travel(amount){goal=Math.max(0,Math.min(1,goal+amount/LONG));ride=amount<0&&at>.004?1:0;wake()}
 
 /* ---------- sound ---------- */
-// The photo never moves: only the snowboarder and the sound answer.
+// The photo never moves: only the skier and the sound answer.
 // Scroll down: carving (carve.mp3). Scroll up: the chairlift hum (hum.mp3).
 const hint=document.getElementById('hint'),Ctx=window.AudioContext||window.webkitAudioContext;
 const ac=new Ctx(),bus=()=>{const g=ac.createGain();g.gain.value=0;g.connect(ac.destination);return g},down=bus(),up=bus();
