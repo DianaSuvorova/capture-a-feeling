@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 html,body{height:100%}
-body{margin:0;background:#4b6a9f;overflow:hidden}
+body{margin:0;background:#40689e;overflow:hidden}
 img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 55%;transition:opacity 1.6s ease}
 .wait{opacity:0}
 @media(prefers-reduced-motion:reduce){img{transition:none}}
 </style></head><body>
-<img id="photo" src="run.jpg" alt="A snowy ski run between tall pines, with hills beyond and the sun low in a blue sky">
+<img id="photo" src="run-1932.jpg" srcset="run-1400.jpg 1400w, run-1932.jpg 1932w" sizes="max(100vw, 75vh)" alt="A snowy ski run between tall pines, with hills beyond and the sun low in a blue sky">
 <script>{
 const p=document.getElementById('photo'),show=()=>requestAnimationFrame(()=>p.classList.remove('wait'));
 p.classList.add('wait');p.decode().then(show,show);
