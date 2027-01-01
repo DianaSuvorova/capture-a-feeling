@@ -41,26 +41,35 @@ function sew(parts){const U=10,c=document.createElement('canvas');c.width=30*U;c
         const X=a+dx*s,Y=b+dy*s;g.beginPath();g.moveTo(X-dy*h-dx*sl,Y+dx*h-dy*sl);g.lineTo(X+dy*h+dx*sl,Y-dx*h+dy*sl);g.stroke()}}}
   return c}
 const art={ski:sew(SKIING),ride:sew(RIDING),chair:sew(CHAIR)};
-let W,H,size,goal=0,at=0,ride=0,hop=0,face=-1,lean=0,last=0,drawing=false;
+let W,H,size,goal=0,at=0,vel=0,heard=0,ride=0,hop=0,face=-1,lean=0,last=0,drawing=false;
 const ease=x=>x*x*(3-2*x),mix=(a,b,t)=>a+(b-a)*t;
 // Everything stays on the snow, in the lower right. SNOW and AIM follow how the photo is cropped (see object-position).
 const SNOW=.68,AIM=.6;
 let snow=0,run=[],lift=[];
 function place(){const ph=Math.max(H,W*4/3),tall=H>W;snow=(H-ph)*AIM+SNOW*ph;const room=H-snow;
   size=Math.max(14,Math.min(24,room*.14));
-  run=[W*(tall?.6:.74),snow+size*1.05,W*(tall?.23:.12),H-Math.max(10,room*.1)]; // middle, top, half width, bottom
+  run=[W*(tall?.88:.93),snow+size*1.05,W*(tall?.2:.47),H-Math.max(10,room*.1)]; // from [x, y] at the top to [x, y] at the bottom
   lift=[W*.95,0,W*(tall?.5:.68),H-8-size*1.44];const k=(lift[3]-snow-6)/(W-lift[2]);lift[1]=snow+6+(W-lift[0])*k} // the cable leaves the screen just under the tree line
-const slope=t=>[run[0]+run[2]*Math.cos(t*Math.PI*3),mix(run[1],run[3],t)]; // left, right, left: just two turns
+// One long glide, no turns. The slope has two soft rolls: nearly flat, steeper, nearly flat, steeper, flat.
+const ROLL=.045,slope=t=>[mix(run[0],run[2],t),mix(run[1],run[3],t-ROLL*Math.sin(t*Math.PI*4))];
+const steep=t=>(1-Math.cos(t*Math.PI*4))/2; // 0 on the flats, 1 where it drops away
+// Pace, in runs per second. Scrolling only asks him to go; the hill decides how fast.
+const SLOW=.045,FAST=.17,LIFT=.1,PUSH=.11,BRAKE=.2,AHEAD=.22;
 const cable=t=>[mix(lift[0],lift[2],t),mix(lift[1],lift[3],t)+size*26/24]; // where the chair's seat hangs
 function put(img,x,y,ax,ay,flip,rot){const k=size/24;g2.save();g2.translate(x,y);g2.rotate(rot);g2.scale(flip*k/10,k/10);g2.drawImage(img,-(ax+3)*10,-(ay+15)*10);g2.restore()}
 function draw(now){
   const dt=Math.min(.12,(now-last)/1000||.016);last=now;
-  const was=at;at+=(goal-at)*(calm?1:1-Math.exp(-dt*5));if(Math.abs(goal-at)<.0004)at=goal;
+  const gap=goal-at;
+  if(calm){at=goal;vel=0}else{
+    const top=ride?(hop<1?.012:LIFT):mix(SLOW,FAST,steep(at)),ask=Math.sign(gap)*Math.min(top,Math.sqrt(.24*Math.abs(gap))),d=ask-vel,lim=(Math.abs(ask)>Math.abs(vel)&&ask*vel>=0?PUSH:BRAKE)*dt;
+    vel+=Math.max(-lim,Math.min(lim,d));at=Math.max(0,Math.min(1,at+vel*dt));
+    if(Math.abs(goal-at)<.0008&&Math.abs(vel)<.02){at=goal;vel=0}
+    if(Math.abs(vel)>.02&&now-heard>120){heard=now;glide(vel)}}
   if(at<.004&&goal==0)ride=0; // step off at the top
   hop=calm?ride:Math.max(0,Math.min(1,hop+(ride?dt:-dt)/.7));
   const h=ease(hop),[sx,sy]=slope(at),[cx,cy]=cable(at),[nx,ny]=slope(Math.min(1,at+.01)),[px,py]=slope(Math.max(0,at-.01));
   const dx=nx-px,dy=ny-py;if(Math.abs(dx)>.05)face=dx>0?1:-1;
-  const want=Math.min(.16,Math.atan2(dy,Math.abs(dx))*.5);lean+=(want-lean)*.15;
+  const want=Math.min(.3,Math.atan2(dy,Math.abs(dx))*.75);lean+=(want-lean)*.12;
   g2.clearRect(0,0,W,H);
   const sway=calm?0:Math.sin(now/620)*.035;
   if(h>0){ // the lift appears only while he rides it
@@ -71,12 +80,12 @@ function draw(now){
     g2.globalAlpha=1}
   if(hop>=.96)put(art.ride,cx,cy-size*26/24,12,-13,1,sway);
   else put(art.ski,mix(sx,cx,h),Math.max(run[1],mix(sy,cy+size*.36,h)-Math.sin(h*Math.PI)*size*.3),12,22,h>.05?(ride?1:-1):face,(h>.05?0:face*lean));
-  drawing=at!=goal||(hop>0&&hop<1)||hop>0||Math.abs(want-lean)>.004;
+  drawing=at!=goal||vel!=0||(hop>0&&hop<1)||hop>0||Math.abs(want-lean)>.004;
   if(drawing)requestAnimationFrame(draw)}
 const wake=()=>{if(!drawing){drawing=true;last=performance.now();requestAnimationFrame(draw)}};
 function fit(){W=innerWidth;H=innerHeight;const d=Math.min(devicePixelRatio||1,2);stage.width=W*d;stage.height=H*d;g2.setTransform(d,0,0,d,0,0);g2.imageSmoothingQuality='high';place();wake()}
 addEventListener('resize',fit);fit();
-function travel(amount){goal=Math.max(0,Math.min(1,goal+amount/LONG));ride=amount<0&&at>.004?1:0;wake()}
+function travel(amount){if(amount*(goal-at)<0)goal=at;goal=Math.max(0,at-AHEAD,Math.min(1,at+AHEAD,goal+amount/LONG));ride=amount<0&&at>.004?1:0;wake()}
 
 /* ---------- sound ---------- */
 // The photo never moves: only the skier and the sound answer.
@@ -105,9 +114,13 @@ function scrolled(amount){
   const now=ac.currentTime,rest=now-lastMove,way=Math.sign(amount),turned=way!=lastWay;lastMove=now;lastWay=way;
   force=Math.min(1,force*Math.exp(-rest*3)+Math.abs(amount)/500);
   if(way>0){
-    if(carve&&now-lastCarve>.45&&(turned||rest>.25||now-lastCarve>1.5))turn(now);
+    if(carve&&now-lastCarve>.45&&(turned||rest>.6||now-lastCarve>1.9))turn(now);
     swell(down.gain,now,.35+.55*force,.08,.5,.45);if(turned)swell(up.gain,now,0,.25,0,.25)}
   else{swell(up.gain,now,.45+.5*force,.35,.6,.8);if(turned)swell(down.gain,now,0,.2,0,.2)}}
+function glide(v){ // he keeps sounding as long as he keeps moving, louder when he is faster
+  if(ac.state!='running')return;const now=ac.currentTime,pace=Math.min(1,Math.abs(v)/FAST);
+  if(v>0){if(carve&&now-lastCarve>1.9)turn(now);swell(down.gain,now,.15+.7*pace,.2,.25,.5)}
+  else swell(up.gain,now,.6,.35,.4,.8)}
 function unlock(){if(ac.state!='running')ac.resume()}
 ac.onstatechange=()=>{if(ac.state=='running')hint.classList.remove('on')};
 for(const e of['pointerdown','pointerup','touchend','click','keydown'])addEventListener(e,unlock);
