@@ -41,16 +41,16 @@ function sew(parts){const U=10,c=document.createElement('canvas');c.width=30*U;c
         const X=a+dx*s,Y=b+dy*s;g.beginPath();g.moveTo(X-dy*h-dx*sl,Y+dx*h-dy*sl);g.lineTo(X+dy*h+dx*sl,Y-dx*h+dy*sl);g.stroke()}}}
   return c}
 const art={ski:sew(SKIING),ride:sew(RIDING),chair:sew(CHAIR)};
-let W,H,size,goal=0,at=0,ride=0,hop=0,face=1,lean=0,last=0,drawing=false;
+let W,H,size,goal=0,at=0,ride=0,hop=0,face=-1,lean=0,last=0,drawing=false;
 const ease=x=>x*x*(3-2*x),mix=(a,b,t)=>a+(b-a)*t;
 // Everything stays on the snow, in the lower right. SNOW and AIM follow how the photo is cropped (see object-position).
 const SNOW=.68,AIM=.6;
 let snow=0,run=[],lift=[];
 function place(){const ph=Math.max(H,W*4/3),tall=H>W;snow=(H-ph)*AIM+SNOW*ph;const room=H-snow;
-  size=Math.max(16,Math.min(32,room*.19));
-  run=[W*(tall?.74:.85),snow+size*1.05,W*(tall?.34:.56),H-Math.max(10,room*.1)];
+  size=Math.max(14,Math.min(24,room*.14));
+  run=[W*(tall?.6:.74),snow+size*1.05,W*(tall?.23:.12),H-Math.max(10,room*.1)]; // middle, top, half width, bottom
   lift=[W*.95,0,W*(tall?.5:.68),H-8-size*1.44];const k=(lift[3]-snow-6)/(W-lift[2]);lift[1]=snow+6+(W-lift[0])*k} // the cable leaves the screen just under the tree line
-const slope=t=>[mix(run[0],run[2],t)+W*.035*Math.sin(t*Math.PI*5),mix(run[1],run[3],t)];
+const slope=t=>[run[0]+run[2]*Math.cos(t*Math.PI*3),mix(run[1],run[3],t)]; // left, right, left: just two turns
 const cable=t=>[mix(lift[0],lift[2],t),mix(lift[1],lift[3],t)+size*26/24]; // where the chair's seat hangs
 function put(img,x,y,ax,ay,flip,rot){const k=size/24;g2.save();g2.translate(x,y);g2.rotate(rot);g2.scale(flip*k/10,k/10);g2.drawImage(img,-(ax+3)*10,-(ay+15)*10);g2.restore()}
 function draw(now){
@@ -59,8 +59,8 @@ function draw(now){
   if(at<.004&&goal==0)ride=0; // step off at the top
   hop=calm?ride:Math.max(0,Math.min(1,hop+(ride?dt:-dt)/.7));
   const h=ease(hop),[sx,sy]=slope(at),[cx,cy]=cable(at),[nx,ny]=slope(Math.min(1,at+.01)),[px,py]=slope(Math.max(0,at-.01));
-  const dx=nx-px,dy=ny-py;if(Math.abs(dx)>1)face=dx>0?1:-1;
-  const want=Math.min(.62,Math.atan2(dy,Math.abs(dx))*.6);lean+=(want-lean)*.15;
+  const dx=nx-px,dy=ny-py;if(Math.abs(dx)>.05)face=dx>0?1:-1;
+  const want=Math.min(.16,Math.atan2(dy,Math.abs(dx))*.5);lean+=(want-lean)*.15;
   g2.clearRect(0,0,W,H);
   const sway=calm?0:Math.sin(now/620)*.035;
   if(h>0){ // the lift appears only while he rides it
