@@ -141,7 +141,7 @@ addEventListener('keydown',e=>{const k=e.key,u=k=='ArrowUp'||k=='PageUp'||(k==' 
 
 <script>{ /* ---------- words in the sky, made of thin cloud ---------- */
 const WAIT=2,ARRIVE=4,STAY=5,LEAVE=32; // seconds: before they show, to form, to stay whole, to drift away
-const FAINT=.5; // how white they get at most
+const FAINT=.32; // how white they get at most
 const sky=document.getElementById('sky'),gl=sky.getContext('webgl2',{premultipliedAlpha:true,antialias:false});
 const slow=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const SHADER=`#version 300 es
