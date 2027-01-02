@@ -24,16 +24,12 @@ p.classList.add('wait');p.decode().then(show,show);
 /* ---------- a tiny stitched skier ---------- */
 const stage=document.getElementById('stage'),g2=stage.getContext('2d'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const THREAD={ink:[34,42,74],red:[190,32,46],wine:[92,20,48],skin:[226,184,158],cream:[243,239,230],wood:[150,104,66]};
-const LONG=2700; // how much scrolling a full run takes
-// The run drops away from the camera, over the edge and into the valley, so that is the way he skis.
-// Add #toward to the address to see it the other way round: down the screen, with the lift climbing to the trees.
-const DOWN=location.hash=='#toward'?'toward':'away';addEventListener('hashchange',()=>location.reload());
+const LONG=1900; // how much scrolling a full run takes
 // Each limb is a line of slanted satin stitches. Drawn on a 24 x 24 grid, facing right.
 const BODY=[['wood',1.3,[9.8,15.5],[9.4,23.4]],['wood',1.3,[14.4,15.5],[14.8,23.4]],['ink',.7,[5,11.8],[3.4,20.4]],['ink',.7,[19.2,11.8],[20.8,20.4]],
   ['ink',2.8,[11,13],[9.9,16.6],[9.8,20]],['ink',2.8,[13.2,13],[14.3,16.6],[14.4,20]],['red',5.6,[12.1,12.8],[12.1,7.8]],
   ['red',2.1,[10,7.8],[7,10.2]],['red',2.1,[14.2,7.8],[17.2,10.2]],['wine',1.8,[6.6,10.6],[5.2,11.6]],['wine',1.8,[17.6,10.6],[19,11.6]]];
 const AWAY=[...BODY,['wine',4,[12.1,4.6],[12.1,3.2]],['cream',1.3,[11.9,.8],[12.3,.8]]]; // seen from behind
-const TOWARD=[...BODY,['skin',3.4,[12.1,5.2],[12.1,4.4]],['wine',3.1,[10.9,3],[13.3,3]],['cream',1.3,[11.9,.8],[12.3,.8]]]; // and from the front
 const CHAIR=[['ink',.8,[12,-13],[12,-9],[6.6,-6],[6.6,12.6]],['wood',1.5,[6.4,13.6],[17,13.6]]];
 const RIDING=[...CHAIR,['wood',.9,[12.5,21.4],[22,20.6],[24,19]],['ink',2.7,[9.6,11.8],[16.4,12.3],[17,19.4]],['red',4.2,[9.8,11.8],[10.3,5.6]],
   ['wine',1.9,[10.4,6.8],[12.6,10],[15.2,9.6]],['skin',2.5,[11.2,2.9],[11.5,2.1]],['wine',2.9,[9.8,1.2],[12.6,.8]],['cream',1.3,[10.9,-1],[11.4,-1]]];
@@ -45,47 +41,49 @@ function sew(parts){const U=10,c=document.createElement('canvas');c.width=30*U;c
       for(let s=0;s<=L;s+=.52){const l=.84+r()*.42,h=w/2*(.92+r()*.16),sl=w*.16;g.strokeStyle=`rgb(${col.map(v=>Math.min(255,v*l+(l>1.1?14:0))|0)})`;g.lineWidth=.42;
         const X=a+dx*s,Y=b+dy*s;g.beginPath();g.moveTo(X-dy*h-dx*sl,Y+dx*h-dy*sl);g.lineTo(X+dy*h+dx*sl,Y-dx*h+dy*sl);g.stroke()}}}
   return c}
-const art={ski:sew(DOWN=="away"?AWAY:TOWARD),ride:sew(RIDING),chair:sew(CHAIR)};
+const art={ski:sew(AWAY),ride:sew(RIDING),chair:sew(CHAIR)};
 let W,H,size,goal=0,at=0,vel=0,heard=0,ride=0,hop=0,lean=0,last=0,drawing=false;
 const ease=x=>x*x*(3-2*x),mix=(a,b,t)=>a+(b-a)*t;
 // Everything stays on the snow. EDGE and AIM follow how the photo is cropped (see object-position).
 const EDGE=.674,AIM=.6,DEEP=3.2; // he is DEEP times smaller at the edge of the hill than up close
-let snow=0,run,lift;
+let snow=0,chair=20,run,lift;
 function place(){const ph=Math.max(H,W*4/3),pw=ph*.75,tall=H>W,X=u=>W/2+(u-.5)*pw;snow=(H-ph)*AIM+EDGE*ph;
   size=Math.max(18,Math.min(30,(H-snow)*.17));
+  // He skis the real slope: away from the camera, over the edge and into the valley.
   run={far:[X(.5),snow+size/DEEP],near:[W*(tall?.66:.63),H+size*1.3]};
-  lift={far:[X(.555),snow+2],near:[W*(tall?.98:.73),H+4]}}
-const depth=t=>DOWN=='away'?t:1-t,scale=t=>DEEP**-depth(t);
-const along=(l,t)=>{const q=(scale(t)-1/DEEP)/(1-1/DEEP);return[mix(l.far[0],l.near[0],q),mix(l.far[1],l.near[1],q)]};
-const slope=t=>along(run,t),cable=t=>along(lift,t); // his skis, and the lift line above him
+  // The lift is not realistic, just lovely: a line climbing to the right, in past the bottom and out past the right edge.
+  const c=chair=Math.max(14,Math.min(24,(H-snow)*.145)),top=snow+12,k=(H-8-c*1.44-top)/(W*(tall?.5:.32));
+  lift={low:[W-(H+4-top)/k,H+4],high:[W+c,top-c*k]}}
+const scale=t=>DEEP**-t;
+const slope=t=>{const q=(scale(t)-1/DEEP)/(1-1/DEEP);return[mix(run.far[0],run.near[0],q),mix(run.far[1],run.near[1],q)]};
+const cable=t=>[mix(lift.high[0],lift.low[0],t),mix(lift.high[1],lift.low[1],t)];
 // One straight glide, no turns. He starts on a flat, then it falls away, eases, falls away again.
-const START=DOWN=='away'?.2:.1,WAVE=.4,steep=t=>(1-Math.cos((t-START)/WAVE*Math.PI*2))/2;
+const START=.2,WAVE=.4,steep=t=>(1-Math.cos((t-START)/WAVE*Math.PI*2))/2;
 // Pace, in runs per second. Scrolling only asks him to go; the hill decides how fast.
-const SLOW=.04,FAST=.14,LIFT=.085,PUSH=.09,BRAKE=.16,AHEAD=.17;
-function put(img,x,y,ax,ay,rot,z){const k=size*z/24;g2.save();g2.translate(x,y);g2.rotate(rot);g2.scale(k/10,k/10);g2.drawImage(img,-(ax+3)*10,-(ay+15)*10);g2.restore()}
+const SLOW=.1,FAST=.32,LIFT=.17,PUSH=.24,BRAKE=.4,AHEAD=.26;
+function put(img,x,y,ax,ay,rot,tall){const k=tall/24;g2.save();g2.translate(x,y);g2.rotate(rot);g2.scale(k/10,k/10);g2.drawImage(img,-(ax+3)*10,-(ay+15)*10);g2.restore()}
 function draw(now){
   const dt=Math.min(.12,(now-last)/1000||.016);last=now;
   const gap=goal-at;
   if(calm){at=goal;vel=0}else{
-    const top=ride?(hop<1?.012:LIFT):mix(SLOW,FAST,steep(at)),ask=Math.sign(gap)*Math.min(top,Math.sqrt(.19*Math.abs(gap))),d=ask-vel,lim=(Math.abs(ask)>Math.abs(vel)&&ask*vel>=0?PUSH:BRAKE)*dt;
+    const top=ride?(hop<1?.012:LIFT):mix(SLOW,FAST,steep(at)),ask=Math.sign(gap)*Math.min(top,Math.sqrt(.5*Math.abs(gap))),d=ask-vel,lim=(Math.abs(ask)>Math.abs(vel)&&ask*vel>=0?PUSH:BRAKE)*dt;
     vel+=Math.max(-lim,Math.min(lim,d));at=Math.max(0,Math.min(1,at+vel*dt));
-    if(Math.abs(goal-at)<.0008&&Math.abs(vel)<.02){at=goal;vel=0}
+    if(Math.abs(goal-at)<.0008&&Math.abs(vel)<.04){at=goal;vel=0}
     if(Math.abs(vel)>.02&&now-heard>120){heard=now;glide(vel)}}
   if(at<.004&&goal==0)ride=0; // step off at the top
-  hop=calm?ride:Math.max(0,Math.min(1,hop+(ride?dt:-dt)/.7));
-  const h=ease(hop),z=scale(at),[sx,sy]=slope(at),[cx,cy]=cable(at),pace=Math.min(1,Math.abs(vel)/FAST);
-  const want=(DOWN=='away'?-1:1)*(.05+.1*pace);lean+=(want-lean)*.1; // he leans into it as he speeds up
-  const gone=Math.min(1,(1-depth(at))/.05); // over the edge
+  hop=calm?ride:Math.max(0,Math.min(1,hop+(ride?dt:-dt)/.5));
+  const[sx,sy]=slope(at),[cx,cy]=cable(at),pace=Math.min(1,Math.abs(vel)/FAST),sway=calm?0:Math.sin(now/620)*.035;
+  const want=-.05-.1*pace;lean+=(want-lean)*.1; // he leans into it as he speeds up
   g2.clearRect(0,0,W,H);
-  const sway=calm?0:Math.sin(now/620)*.035;
-  if(h>0){ // the lift appears only while he rides it
-    const a=lift.far,b=lift.near,fx=b[0]+(b[0]-a[0])*.3,fy=b[1]+(b[1]-a[1])*.3;g2.globalAlpha=h;
-    for(const[c,w]of[['rgba(243,239,230,.7)',1.9],['rgb(34,42,74)',1]]){g2.strokeStyle=c;g2.lineWidth=w;g2.beginPath();g2.moveTo(...a);g2.lineTo(fx,fy);g2.stroke()}
-    for(const k of[-.9,-.6,-.3,.3,.6,.9]){const t=at+k,d=depth(t);if(d<-.2||d>.97)continue;const[x,y]=cable(t);put(art.chair,x,y,12,-13,-sway,scale(t))}
-    g2.globalAlpha=h*gone;if(hop<.96)put(art.chair,cx,cy,12,-13,sway,z)}
-  g2.globalAlpha=gone;
-  if(hop>=.96)put(art.ride,cx,cy,12,-13,sway,z);
-  else put(art.ski,mix(sx,cx,h),mix(sy,cy+size*z*1.44,h),12,22.5,lean*(1-h),z);
+  // Changing between slope and lift is a soft fade: one stitches out, the other stitches in.
+  const onSlope=Math.max(0,1-hop*2)*Math.min(1,(1-at)/.05),onLift=Math.max(0,hop*2-1);
+  if(hop>0){
+    const a=cable(-.2),b=cable(1.3);g2.globalAlpha=ease(hop);
+    for(const[c,w]of[['rgba(243,239,230,.7)',1.9],['rgb(34,42,74)',1]]){g2.strokeStyle=c;g2.lineWidth=w;g2.beginPath();g2.moveTo(...a);g2.lineTo(...b);g2.stroke()}
+    for(const k of[-.9,-.6,-.3,.3,.6,.9])put(art.chair,...cable(at+k),12,-13,-sway,chair);
+    if(onLift<1)put(art.chair,cx,cy,12,-13,sway,chair);
+    g2.globalAlpha=onLift;if(onLift)put(art.ride,cx,cy,12,-13,sway,chair)}
+  g2.globalAlpha=onSlope;if(onSlope)put(art.ski,sx,sy,12,22.5,lean,size*scale(at));
   g2.globalAlpha=1;
   drawing=at!=goal||vel!=0||(hop>0&&hop<1)||hop>0||Math.abs(want-lean)>.004;
   if(drawing)requestAnimationFrame(draw)}
